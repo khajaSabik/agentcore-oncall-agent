@@ -1,0 +1,18 @@
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+terraform.tfvars
+crash.log
+
+# Build and local files
+.build/
+.session
+.venv/
+__pycache__/
+*.pyc
+
+# OS and Office
+.DS_Store
+Thumbs.db
+~$*

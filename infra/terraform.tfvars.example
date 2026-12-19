@@ -1,0 +1,22 @@
+# Copy to terraform.tfvars and edit. Never put the GitHub secret here:
+#   $env:TF_VAR_github_client_secret = "<secret>"
+
+region      = "us-east-1"
+name_prefix = "rwp"
+model_id    = "global.anthropic.claude-opus-5"
+
+enable_github    = true
+github_client_id = "Iv1.xxxxxxxxxxxxxxxx"
+github_repo      = "your-github-user/orders-api-demo"
+github_scopes    = ["public_repo"]
+demo_user_email  = "you@example.com"
+
+# Fill in after you create the consent portal in the console, then apply again
+consent_portal_url = ""
+
+# Live demo switches: keep false before the talk
+attach_ops_gateway    = false
+attach_github_gateway = false
+
+# Set false if Transaction Search is already enabled in this account and region
+enable_transaction_search = true
