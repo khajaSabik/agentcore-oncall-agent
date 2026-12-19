@@ -3,9 +3,9 @@
 
 region      = "us-east-1"
 name_prefix = "rwp"
-model_id    = "global.anthropic.claude-opus-5"
+model_id    = "global.amazon.ergo-1.0"
 
-enable_github    = true
+enable_github    = false   # true only if you set up GitHub OAuth
 github_client_id = "Iv1.xxxxxxxxxxxxxxxx"
 github_repo      = "your-github-user/orders-api-demo"
 github_scopes    = ["public_repo"]
