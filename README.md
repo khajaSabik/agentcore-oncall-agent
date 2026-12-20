@@ -17,7 +17,6 @@ Shown at the re:Invent 2026 Watch & Build Party Dhaka and AWS Student Community 
 | `infra/scripts/` | `ask.py` (chat with the agent from a terminal), `make-errors.ps1` (fill the logs) |
 | `docs/agentcore-student-guide.html` | A beginner guide to every AgentCore part, with flowcharts and code. Open it in a browser |
 | `docs/BUILD-FROM-SCRATCH.md` | Build the whole demo in a fresh account, with every command, and what runs where |
-| `docs/CONSOLE-DEMO.md` | Step by step demo in the AWS console |
 | `docs/architecture.svg` | The architecture diagram |
 | `slides/` | The talk decks (Student Community Day and Watch Party) |
 
