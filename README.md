@@ -14,12 +14,11 @@ Shown at the re:Invent 2026 Watch & Build Party Dhaka and AWS Student Community 
 |---|---|
 | `infra/` | Terraform for the whole demo: Lambda tools, Gateway, Harness, Observability |
 | `infra/src/` | `orders_api.py` (the app with the bug) and `get_errors.py` (the log tool) |
-| `infra/scripts/` | `ask.py` (chat with the agent from a terminal), `make-errors.ps1` (fill the logs) |
-| `docs/agentcore-student-guide.html` | A beginner guide to every AgentCore part, with flowcharts and code. Open it in a browser |
+| `infra/scripts/` | `ask.py` (chat with the agent from a terminal), `make-errors.sh` (fill the logs; `make-errors.ps1` for Windows) |
 | `docs/BUILD-FROM-SCRATCH.md` | Build the whole demo in a fresh account, with every command, and what runs where |
-| `docs/CONSOLE-DEMO.md` | Step by step demo in the AWS console |
 | `docs/architecture.svg` | The architecture diagram |
-| `slides/` | The talk decks (Student Community Day and Watch Party) |
+| `slides/student-day/index.html` | The Student Community Day deck as a web page. Open it in a browser, use the arrow keys |
+| `slides/agentcore-watch-party-2026.pptx` | The Watch Party deck |
 
 ## AgentCore parts used
 
@@ -33,35 +32,42 @@ Shown at the re:Invent 2026 Watch & Build Party Dhaka and AWS Student Community 
 
 ## Run it
 
-You need an AWS account (us-east-1), Terraform 1.9+, an AWS CLI that knows AgentCore, Python 3.12 and Bedrock access to the model in `model_id`.
+You need an AWS account (us-east-1), Terraform 1.9+, an AWS CLI that knows AgentCore, Python 3.12 and Bedrock access to the model in `model_id`. Commands are bash (Linux, macOS or WSL). The full walkthrough is in [docs/BUILD-FROM-SCRATCH.md](docs/BUILD-FROM-SCRATCH.md).
 
-```powershell
+```bash
 cd infra
-Copy-Item terraform.tfvars.example terraform.tfvars   # edit it
+cp terraform.tfvars.example terraform.tfvars   # edit it
 terraform init
 terraform apply
+./scripts/make-errors.sh
 ```
 
-```powershell
+```bash
+python3 -m venv .venv && source .venv/bin/activate
 pip install -U boto3
 python scripts/ask.py "What is the status of order 42?"
 python scripts/ask.py "Why is it failing? Check the orders-api logs."
 ```
 
-Fix the bug in the Lambda console (`rwp-orders-api`, set `DB_TABLE` to `orders-prod`), then ask about order 42 again.
+Fix the bug, then ask about order 42 again:
+
+```bash
+aws lambda update-function-configuration --function-name rwp-orders-api \
+  --environment "Variables={DB_TABLE=orders-prod}"
+```
 
 When you are done:
 
-```powershell
+```bash
 terraform destroy
 ```
 
 ## Make it proactive
 
-The demo is reactive: a person asks first. Section 13 of the student guide shows how a CloudWatch alarm, an EventBridge rule and a small trigger Lambda can ask the same agent automatically and send the root cause to the on-call engineer by SNS. That code is a starting point and was not part of the live demo.
+The demo is reactive: a person asks first. A proactive version would use a CloudWatch alarm and an EventBridge rule to start a small Lambda that asks the same agent and sends the root cause to the on-call engineer by SNS. That part is not in this repo yet.
 
 ## Safety notes
 
 - Never commit `terraform.tfvars`, `*.tfstate` or secrets. `.gitignore` blocks them.
-- Pass the GitHub client secret only as `$env:TF_VAR_github_client_secret`.
+- Pass the GitHub client secret only as an environment variable: `export TF_VAR_github_client_secret=...`.
 - The agent reads production data but never changes it. A human applies the fix.

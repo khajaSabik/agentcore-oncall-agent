@@ -1,6 +1,6 @@
 # Build it from scratch
 
-This guide builds the whole demo in a fresh AWS account, step by step, in PowerShell.
+This guide builds the whole demo in a fresh AWS account, step by step, in a Linux or macOS terminal (bash). On Windows, use WSL.
 Time: about 30 minutes. Cost: a few cents if you destroy it the same day.
 
 ## 1. What runs where
@@ -9,7 +9,7 @@ There is no website and no server in this demo. Everything is a managed AWS serv
 
 | Piece | What it really is | Where it runs | Who calls it |
 |---|---|---|---|
-| `orders-api` | The "application". A Python Lambda (`src/orders_api.py`) that reads one order from DynamoDB | AWS Lambda | You (`make-errors.ps1`) and the agent (tool `get_order`) |
+| `orders-api` | The "application". A Python Lambda (`src/orders_api.py`) that reads one order from DynamoDB | AWS Lambda | You (`scripts/make-errors.sh`) and the agent (tool `get_order`) |
 | `orders-prod` | The real orders table with order 42 and 101 | DynamoDB | `orders-api` |
 | `orders-prod-old` | Does not exist. That is the bug | Nowhere | `orders-api` tries and fails |
 | `get_errors` | A second Lambda (`src/get_errors.py`). Reads the `orders-api` log group and returns the top 5 ERROR lines | AWS Lambda | The agent only (tool `get_errors`) |
@@ -60,7 +60,7 @@ Install these once:
 |---|---|
 | AWS CLI v2 | `aws --version` |
 | Terraform 1.9 or newer | `terraform version` |
-| Python 3.12 | `python --version` |
+| Python 3.12 | `python3 --version` |
 | Git | `git --version` |
 
 Then:
@@ -69,28 +69,28 @@ Then:
 2. Use region `us-east-1`.
 3. In the Bedrock console, open **Model access** and make sure **Amazon Ergo 1.0** is available.
 
-```powershell
+```bash
 aws configure
 ```
 
-```powershell
+```bash
 aws sts get-caller-identity
 ```
 
 ## 3. Get the code
 
-```powershell
+```bash
 git clone https://github.com/khajaSabik/agentcore-oncall-agent.git
 ```
 
-```powershell
-cd agentcore-oncall-agent\infra
+```bash
+cd agentcore-oncall-agent/infra
 ```
 
 ## 4. Settings
 
-```powershell
-Copy-Item terraform.tfvars.example terraform.tfvars
+```bash
+cp terraform.tfvars.example terraform.tfvars
 ```
 
 Open `terraform.tfvars` and keep it simple for the first build:
@@ -111,15 +111,15 @@ enable_transaction_search = true
 
 ## 5. Build the infrastructure
 
-```powershell
+```bash
 terraform init
 ```
 
-```powershell
+```bash
 terraform plan
 ```
 
-```powershell
+```bash
 terraform apply
 ```
 
@@ -127,7 +127,7 @@ Type `yes`. This creates the table, both Lambdas, the gateway, the harness and t
 
 Check the outputs:
 
-```powershell
+```bash
 terraform output
 ```
 
@@ -135,33 +135,46 @@ terraform output
 
 Call `orders-api` 25 times so its log group has fresh ERROR lines:
 
-```powershell
-.\scripts\make-errors.ps1
+```bash
+chmod +x scripts/make-errors.sh
+./scripts/make-errors.sh
+```
+
+The script is just this loop:
+
+```bash
+FN=$(terraform output -raw orders_api_function)
+for i in $(seq 1 25); do
+  aws lambda invoke --function-name "$FN" \
+    --cli-binary-format raw-in-base64-out \
+    --payload '{"order_id":"42"}' /tmp/out.json > /dev/null
+done
 ```
 
 See the errors yourself:
 
-```powershell
-aws logs filter-log-events --log-group-name /aws/lambda/rwp-orders-api --filter-pattern ERROR --max-items 3 --query "events[].message"
+```bash
+aws logs filter-log-events --log-group-name /aws/lambda/rwp-orders-api \
+  --filter-pattern ERROR --max-items 3 --query "events[].message"
 ```
 
 You should see `ResourceNotFoundException` for table `orders-prod-old`.
 
 ## 7. Talk to the agent with no tools
 
-```powershell
-python -m venv .venv
+```bash
+python3 -m venv .venv
 ```
 
-```powershell
-.\.venv\Scripts\Activate.ps1
+```bash
+source .venv/bin/activate
 ```
 
-```powershell
+```bash
 pip install -U boto3
 ```
 
-```powershell
+```bash
 python scripts/ask.py --new "Why is orders-api failing?"
 ```
 
@@ -169,19 +182,19 @@ Expected: the agent says it cannot see production data. Lesson: without tools, a
 
 ## 8. Give the agent its tools
 
-```powershell
+```bash
 terraform apply -var attach_ops_gateway=true
 ```
 
 Ask again in the same session:
 
-```powershell
+```bash
 python scripts/ask.py "Why is orders-api failing? Check the logs."
 ```
 
 Expected: you see `[tool] get_errors`, then a short root cause: `DB_TABLE` points to `orders-prod-old`, which does not exist.
 
-```powershell
+```bash
 python scripts/ask.py "What is the status of order 42?"
 ```
 
@@ -189,11 +202,12 @@ Expected: `[tool] get_order` returns an error, because the app is still broken.
 
 ## 9. Fix it as a human
 
-```powershell
-aws lambda update-function-configuration --function-name rwp-orders-api --environment "Variables={DB_TABLE=orders-prod}" --query "Environment"
+```bash
+aws lambda update-function-configuration --function-name rwp-orders-api \
+  --environment "Variables={DB_TABLE=orders-prod}" --query "Environment"
 ```
 
-```powershell
+```bash
 python scripts/ask.py "Check order 42 again."
 ```
 
@@ -203,7 +217,7 @@ Note: the next `terraform apply` puts the bug back, because `lambda.tf` sets `DB
 
 ## 10. Look inside
 
-```powershell
+```bash
 terraform output console_links
 ```
 
@@ -215,23 +229,24 @@ terraform output console_links
 
 Memory records (long-term facts the agent saved):
 
-```powershell
+```bash
 aws bedrock-agentcore-control list-memories --query "memories[].id"
 ```
 
-```powershell
-aws bedrock-agentcore list-memory-records --memory-id <memory-id> --namespace /actors/default/facts/ --query "memoryRecordSummaries[].content.text"
+```bash
+aws bedrock-agentcore list-memory-records --memory-id <memory-id> \
+  --namespace /actors/default/facts/ --query "memoryRecordSummaries[].content.text"
 ```
 
 ## 11. Clean up
 
-```powershell
+```bash
 terraform destroy
 ```
 
 Also delete the memory the harness created, if it is still listed:
 
-```powershell
+```bash
 aws bedrock-agentcore-control list-memories --query "memories[].id"
 ```
 
@@ -242,5 +257,6 @@ aws bedrock-agentcore-control list-memories --query "memories[].id"
 | `invoke_harness` not found | `pip install -U boto3`, the AgentCore API is new |
 | `AccessDeniedException` on the model | Enable the model in Bedrock Model access, or change `model_id` |
 | Transaction Search error on apply | Set `enable_transaction_search = false`, it is already on |
-| Agent says no errors | Run `.\scripts\make-errors.ps1` again. `get_errors` reads the last 60 minutes only |
+| Agent says no errors | Run `./scripts/make-errors.sh` again. `get_errors` reads the last 60 minutes only |
 | Agent still says "cannot see data" after step 8 | Start a new session: `python scripts/ask.py --new "..."` |
+| Windows: `/aws/...` paths fail in Git Bash | Use WSL, or put `MSYS_NO_PATHCONV=1` before the command |
